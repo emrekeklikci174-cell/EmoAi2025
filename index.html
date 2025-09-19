@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>EmoAi - Kod & Tasarım Botu</title>
+<style>
+body{margin:0;font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;background:#f7f7f8;display:flex;flex-direction:column;height:100vh;}
+header{background:#4444ff;color:white;padding:15px;text-align:center;font-size:22px;font-weight:bold;box-shadow:0 2px 4px rgba(0,0,0,0.2);}
+#chatbox{flex:1;padding:20px;overflow-y:auto;display:flex;flex-direction:column;}
+.message{max-width:75%;padding:10px 14px;margin-bottom:10px;border-radius:12px;line-height:1.4;word-wrap:break-word;}
+.user{align-self:flex-end;background:#4a6fa5;color:white;border-bottom-right-radius:0;}
+.bot{align-self:flex-start;background:#e5e5ea;color:black;border-bottom-left-radius:0;}
+#inputArea{display:flex;padding:15px;background:white;border-top:1px solid #ddd;}
+#userInput{flex:1;padding:12px;border:1px solid #ccc;border-radius:8px;outline:none;font-size:16px;}
+button{margin-left:10px;padding:12px 18px;background:#4444ff;color:white;border:none;border-radius:8px;cursor:pointer;font-weight:bold;}
+button:hover{background:#3333cc;}
+canvas,iframe,pre{margin-top:10px;border:1px solid #ccc;border-radius:8px;}
+#loginArea{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;}
+#loginArea input{padding:10px;margin:5px;border-radius:6px;border:1px solid #ccc;width:200px;}
+#loginArea button{width:220px;}
+</style>
+</head>
+<body>
+
+<header>🤖 EmoAi - Kod & Tasarım Botu</header>
+
+<div id="loginArea">
+<input id="username" type="text" placeholder="Kullanıcı adı">
+<input id="password" type="password" placeholder="Şifre">
+<button onclick="registerUser()">Kayıt Ol</button>
+<button onclick="loginUser()">Giriş Yap</button>
+<p id="loginMessage"></p>
+</div>
+
+<div id="chatContainer" style="display:none;flex-direction:column;flex:1;">
+<div id="chatbox">
+<div class="message bot">Merhaba! EmoAi’ye hoş geldin 😎</div>
+</div>
+<div id="inputArea">
+<input id="userInput" type="text" placeholder="Bir şey yaz..." onkeypress="if(event.key==='Enter') processCommand()"/>
+<button onclick="processCommand()">Gönder</button>
+<button onclick="generateStory()">📖 Hikaye Yaz</button>
+<button onclick="generateImage()">🖼️ Görsel Oluştur</button>
+</div>
+</div>
+
+<script>
+// --- Kayıt ve Giriş ---
+let currentUser = null;
+function registerUser(){
+  const u=document.getElementById("username").value.trim();
+  const p=document.getElementById("password").value.trim();
+  if(!u||!p){alert("Kullanıcı adı ve şifre gerekli.");return;}
+  if(localStorage.getItem("user_"+u)){document.getElementById("loginMessage").innerText="Bu kullanıcı zaten kayıtlı!";return;}
+  localStorage.setItem("user_"+u,p);
+  document.getElementById("loginMessage").innerText="Kayıt başarılı! Giriş yapabilirsiniz.";
+}
+function loginUser(){
+  const u=document.getElementById("username").value.trim();
+  const p=document.getElementById("password").value.trim();
+  const stored=localStorage.getItem("user_"+u);
+  if(stored && stored===p){currentUser=u; document.getElementById("loginArea").style.display="none"; document.getElementById("chatContainer").style.display="flex"; addMessage("Hoş geldin, "+u+"!","bot");}
+  else{document.getElementById("loginMessage").innerText="Kullanıcı adı veya şifre yanlış!";}
+}
+
+// --- Chat & Komut İşleme ---
+const positiveResponses=["Harika! 😃","Süper, devam et!","Bunu duyduğuma sevindim! 🌟"];
+const funnyProfanityResponses=["Haha, biraz saçmalık ama eğlenceli!","Aman Tanrım 😂"];
+const storyTemplates=[
+"Bir zamanlar uzak bir köyde, cesur bir çocuk yaşarmış. Günlerden bir gün, {topic} ile karşılaşmış ve büyük bir maceraya atılmış.",
+"Evrenin bir köşesinde, {topic} hakkında gizemli bir keşif yapılmış. Kahramanımız bu sırları çözmek için yola çıkmış."
+];
+let stepByStepMode = null;
+let stepQueue = [];
+
+// Mesaj ekleme
+function addMessage(t,s){const c=document.getElementById("chatbox");const m=document.createElement("div");m.className="message "+s;m.innerHTML=(s==="user"?"Sen: ":"EmoAi: ")+t;c.appendChild(m);c.scrollTop=c.scrollHeight;}
+
+// Komutları işleme
+function processCommand(){
+  const input=document.getElementById("userInput");
+  const cmd=input.value.trim();
+  if(!cmd)return;
+  addMessage(cmd,"user");
+
+  // Adım adım site/oyun modu başlat
+  if(stepByStepMode){
+    handleStep(cmd);
+    input.value="";
+    return;
+  }
+
+  if(cmd.toLowerCase().includes("site yap") || cmd.toLowerCase().includes("oyun yap")){
+    stepByStepMode = cmd.toLowerCase().includes("site") ? "site" : "oyun";
+    addMessage("Adım adım rehber ister misin? (evet/hayır)","bot");
+    input.value="";
+    return;
+  }
+
+  const r=Math.random()<0.2 ? funnyProfanityResponses[Math.floor(Math.random()*funnyProfanityResponses.length)] : positiveResponses[Math.floor(Math.random()*positiveResponses.length)];
+  addMessage(r,"bot");
+  input.value="";
+}
+
+// Adım adım rehber işleme
+function handleStep(cmd){
+  if(cmd.toLowerCase()==="evet"){
+    if(stepByStepMode==="site"){
+      stepQueue = [
+        {text:"1️⃣ HTML dosyasını oluştur. Dosya adı: index.html",code:`<!DOCTYPE html>\n<html lang="tr">\n<head>\n<meta charset="UTF-8">\n<title>Benim Sitem</title>\n</head>\n<body>\n<h1>Merhaba Dünya!</h1>\n</body>\n</html>`},
+        {text:"2️⃣ CSS dosyası oluştur. Dosya adı: style.css. index.html'e linkle.",code:`body { font-family: Arial; background: #a0d8f1; color: #333; } h1{color:#4444ff;}`},
+        {text:"3️⃣ HTML'de <link rel='stylesheet' href='style.css'> ekle.",code:null},
+        {text:"4️⃣ Siteyi aç ve sonucu önizle.",code:null}
+      ];
+    } else if(stepByStepMode==="oyun"){
+      stepQueue = [
+        {text:"1️⃣ HTML dosyası oluştur: index.html",code:`<!DOCTYPE html>\n<html lang="tr">\n<head>\n<meta charset="UTF-8">\n<title>Basit Oyun</title>\n</head>\n<body>\n<h1>Oyun Başlıyor!</h1>\n<button onclick="alert('Tıkladın!')">Tıkla!</button>\n</body>\n</html>`},
+        {text:"2️⃣ Oyun dosyasını tarayıcıda aç ve test et.",code:null}
+      ];
+    }
+    addMessage(stepQueue.shift().text,"bot");
+    if(stepQueue[0] && stepQueue[0].code){
+      addMessage("<pre>"+stepQueue[0].code.replace(/</g,"&lt;").replace(/>/g,"&gt;")+"</pre>","bot");
+      const iframe=document.createElement("iframe"); iframe.srcdoc=stepQueue[0].code; document.getElementById("chatbox").appendChild(iframe);
+    }
+  } else if(cmd.toLowerCase()==="hayır"){
+    addMessage("Tamam, adım adım rehberi atlıyoruz.","bot");
+    stepByStepMode = null;
+    stepQueue = [];
+  } else {
+    if(stepQueue.length>0){
+      const step = stepQueue.shift();
+      addMessage(step.text,"bot");
+      if(step.code){
+        addMessage("<pre>"+step.code.replace(/</g,"&lt;").replace(/>/g,"&gt;")+"</pre>","bot");
+        const iframe=document.createElement("iframe"); iframe.srcdoc=step.code; document.getElementById("chatbox").appendChild(iframe);
+      }
+    } else {
+      addMessage("Adım adım rehber tamamlandı! 🎉","bot");
+      stepByStepMode = null;
+    }
+  }
+  document.getElementById("userInput").value="";
+}
+
+// --- Hikaye ---
+function generateStory(){
+  const topic=document.getElementById("userInput").value.trim()||"gizemli olay";
+  addMessage(topic,"user");
+  const template=storyTemplates[Math.floor(Math.random()*storyTemplates.length)];
+  addMessage(template.replace("{topic}",topic),"bot");
+  document.getElementById("userInput").value="";
+}
+
+// --- Görsel oluşturma ---
+function generateImage(){
+  const text=document.getElementById("userInput").value.trim()||"EmoAi Görsel";
+  addMessage(text,"user");
+  const canvas=document.createElement("canvas"); canvas.width=400; canvas.height=300;
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle='#'+Math.floor(Math.random()*16777215).toString(16); ctx.fillRect(0,0,canvas.width,canvas.height);
+  for(let i=0;i<5;i++){ctx.fillStyle='#'+Math.floor(Math.random()*16777215).toString(16); ctx.beginPath(); ctx.arc(Math.random()*canvas.width, Math.random()*canvas.height, 20+Math.random()*30,0,2*Math.PI); ctx.fill();}
+  ctx.fillStyle="#fff"; ctx.font="20px Arial"; ctx.fillText(text,20,50);
+  document.getElementById("chatbox").appendChild(canvas);
+  document.getElementById("userInput").value="";
+}
+</script>
+</body>
+</html>
